@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="container">
+        <h2>Login</h2>
+        <form id="loginForm" method="POST">
+            <label for="email">Email:</label>
+            <input type="email" name="email" id="email" required>
+
+            <label for="password">Password:</label>
+            <input type="password" name="password" id="password" required>
+
+            
+            <div class="cf-turnstile"
+                 data-sitekey="0x4AAAAAABi5Hp_8O3O5xOzc"
+                 data-callback="onTurnstileSuccess"
+                 data-error-callback="onTurnstileError"
+                 data-expired-callback="onTurnstileExpired">
+            </div>
+            <input type="hidden" name="cf-turnstile-response" id="cf-turnstile-response">
+           
+            <button type="submit" id="loginButton" disabled>Login</button>
+          
+            <p id="turnstileStatus" style="font-size: 0.9em; margin-top: 10px;"></p>
+        </form>
+        <div class="links">
+            <a href="register.html">Don't have an account? Register</a> |
+            <a href="forgot_password.html">Forgot Password?</a>
+        </div>
+    </div>
+
+    <script>
+        const loginButton = document.getElementById('loginButton');
+        const turnstileResponseInput = document.getElementById('cf-turnstile-response');
+        const turnstileStatus = document.getElementById('turnstileStatus');
+
+        
+        console.log('Login page loaded. Checking Turnstile availability...');
+        
+       
+        window.addEventListener('load', function() {
+            if (typeof turnstile === 'undefined') {
+                console.error('Turnstile script not loaded properly');
+                turnstileStatus.style.color = 'red';
+                turnstileStatus.textContent = 'CAPTCHA script failed to load. Please refresh the page.';
+            } else {
+                console.log('Turnstile script loaded successfully');
+            }
+        });
+
+        function onTurnstileSuccess(token) {
+            turnstileResponseInput.value = token;
+            loginButton.disabled = false;
+            turnstileStatus.style.color = 'green';
+            turnstileStatus.textContent = 'CAPTCHA verified. You can now log in.';
+        }
+
+        function onTurnstileError() {
+            console.error('Turnstile error callback fired.');
+            turnstileResponseInput.value = ''; 
+            loginButton.disabled = true; 
+            turnstileStatus.style.color = 'red';
+            turnstileStatus.textContent = 'CAPTCHA error. Please refresh the page.';
+        }
+
+        function onTurnstileExpired() {
+            console.warn('Turnstile expired callback fired.');
+            turnstileResponseInput.value = '';
+            loginButton.disabled = true; 
+            turnstileStatus.style.color = 'orange';
+            turnstileStatus.textContent = 'CAPTCHA expired. Please re-verify.';
+        }
+
+        function validateForm() {
+            const tokenValue = turnstileResponseInput.value;
+            console.log('Form submission attempted. Current token value:', tokenValue);
+            if (!tokenValue) {
+                turnstileStatus.style.color = 'red';
+                turnstileStatus.textContent = 'CAPTCHA not completed or expired. Please re-verify.';
+                return false; 
+            }
+            return true; 
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loginButton.disabled = true;
+            turnstileStatus.style.color = 'gray';
+            turnstileStatus.textContent = 'Please complete the CAPTCHA.';
+        });
+
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            if (!validateForm()) return;
+
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value.trim();
+            if (!email || !password) {
+                alert('Please enter both email and password.');
+                return;
+            }
+
+            const form = e.target;
+            const formData = new FormData(form);
+            
+           
+            loginButton.disabled = true;
+            loginButton.textContent = 'Logging in...';
+            
+            try {
+                console.log('Sending login request...');
+                const response = await fetch('php/login.php', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                console.log('Response status:', response.status);
+                const text = await response.text();
+                console.log('Response text:', text);
+                
+                let result;
+                try {
+                    result = JSON.parse(text);
+                } catch (err) {
+                    console.error('Failed to parse JSON response:', err);
+                    alert('Server error: Invalid response. Please contact support.');
+                    return;
+                }
+                
+                if (result.success) {
+                    console.log('Login successful, redirecting...');
+                    window.location.href = 'verify_otp.html';
+                } else if (result.redirect) {
+                    // Password expired, redirect to reset page
+                    window.location.href = result.redirect;
+                } else {
+                    console.error('Login failed:', result.message);
+                    alert(result.message);
+                    
+                    if (result.message && result.message.includes('CAPTCHA')) {
+                        if (typeof turnstile !== 'undefined') {
+                            turnstile.reset();
+                        }
+                        loginButton.disabled = true;
+                        turnstileStatus.style.color = 'gray';
+                        turnstileStatus.textContent = 'Please complete the CAPTCHA.';
+                    }
+                }
+            } catch (err) {
+                console.error('Network error:', err);
+                alert('Network error. Please try again.');
+            } finally {
+               
+                loginButton.disabled = false;
+                loginButton.textContent = 'Login';
+            }
+        });
+    </script>
+</body>
+</html>

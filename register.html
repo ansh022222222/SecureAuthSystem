@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register</title>
+    <link rel="stylesheet" href="assets/css/style.css">
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        
+        #password-strength {
+            margin-top: 5px;
+            font-size: 0.9em;
+            font-weight: 600;
+            text-align: left;
+            padding-left: 5px;
+        }
+        .strength-weak { color: #dc3545; } 
+        .strength-medium { color: #ffc107; } 
+        .strength-strong { color: #28a745; } 
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Register</h2>
+        <form action="php/register.php" method="POST">
+            <label for="email">Email:</label>
+            <input type="email" name="email" id="email" required>
+
+            <label for="password">Password:</label>
+            <input type="password" name="password" id="password" required onkeyup="checkPasswordStrength();">
+            <div id="password-strength"></div> 
+
+            <label for="confirm_password">Confirm Password:</label>
+            <input type="password" name="confirm_password" id="confirm_password" required>
+
+            
+            <div class="cf-turnstile"
+                 data-sitekey="0x4AAAAAABi5Hp_8O3O5xOzc"
+                 data-callback="onTurnstileSuccess"
+                 data-error-callback="onTurnstileError"
+                 data-expired-callback="onTurnstileExpired">
+            </div>
+            <input type="hidden" name="cf-turnstile-response" id="cf-turnstile-response">
+
+            <button type="submit" id="registerButton" disabled>Register</button>
+            <p id="turnstileStatus" style="font-size: 0.9em; margin-top: 10px;"></p>
+        </form>site
+        <div class="links">
+            <a href="login.html">Already have an account? Login</a>
+        </div>
+    </div>
+
+    <script>
+        const registerButton = document.getElementById('registerButton');
+        const turnstileResponseInput = document.getElementById('cf-turnstile-response');
+        const turnstileStatus = document.getElementById('turnstileStatus');
+        const passwordInput = document.getElementById('password');
+        const passwordStrengthIndicator = document.getElementById('password-strength');
+
+        
+        function checkPasswordStrength() {
+            const password = passwordInput.value;
+            let strength = 0;
+            let feedback = '';
+            let className = '';
+
+            if (password.length >= 8) strength++;
+            if (password.match(/[a-z]/)) strength++;
+            if (password.match(/[A-Z]/)) strength++;
+            if (password.match(/[0-9]/)) strength++;
+            if (password.match(/[^a-zA-Z0-9]/)) strength++; 
+
+            if (password.length === 0) {
+                feedback = '';
+                className = '';
+            } else if (strength < 3) {
+                feedback = 'Weak';
+                className = 'strength-weak';
+            } else if (strength < 5) {
+                feedback = 'Medium';
+                className = 'strength-medium';
+            } else {
+                feedback = 'Strong';
+                className = 'strength-strong';
+            }
+
+            passwordStrengthIndicator.textContent = feedback;
+            passwordStrengthIndicator.className = className; 
+        }
+
+        function onTurnstileSuccess(token) {
+            turnstileResponseInput.value = token;
+            registerButton.disabled = false;
+            turnstileStatus.style.color = 'green';
+            turnstileStatus.textContent = 'CAPTCHA verified. You can now register.';
+        }
+
+        
+        function onTurnstileError() {
+            turnstileResponseInput.value = '';
+            registerButton.disabled = true;
+            turnstileStatus.style.color = 'red';
+            turnstileStatus.textContent = 'CAPTCHA error. Please refresh the page.';
+        }
+
+        
+        function onTurnstileExpired() {
+            turnstileResponseInput.value = '';
+            registerButton.disabled = true;
+            turnstileStatus.style.color = 'orange';
+            turnstileStatus.textContent = 'CAPTCHA expired. Please re-verify.';
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            registerButton.disabled = true;
+            turnstileStatus.style.color = 'gray';
+            turnstileStatus.textContent = 'Please complete the CAPTCHA.';
+            checkPasswordStrength(); 
+        });
+    </script>
+</body>
+</html>
